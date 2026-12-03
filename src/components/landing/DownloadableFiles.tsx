@@ -46,20 +46,20 @@ export default function DownloadableFiles({ files }: { files: PublicDownloadable
               files.map((file) => (
                 <li
                   key={file.id}
-                  className="flex items-center justify-between gap-4 p-4 hover:bg-gray-50 transition-colors"
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 hover:bg-gray-50 transition-colors"
                 >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="text-2xl flex-shrink-0">{getFileIcon(file.file_type)}</div>
+                  <div className="flex items-start gap-4 min-w-0">
+                    <div className="text-2xl flex-shrink-0 pt-0.5">{getFileIcon(file.file_type)}</div>
                     <div className="min-w-0">
-                      <p className="font-medium text-gray-800 truncate">{file.display_name}</p>
-                      <p className="text-xs text-gray-500">{file.file_type}</p>
+                      <p className="font-medium text-gray-800 break-words leading-snug">{file.display_name}</p>
+                      <p className="text-xs text-gray-500 mt-0.5">{file.file_type}</p>
                     </div>
                   </div>
                   <a
                     href={`/api/download/${file.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex-shrink-0 inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-lg transition"
+                    className="self-start sm:self-center flex-shrink-0 inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-lg transition"
                   >
                     <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
                       <path d="M3 16a2 2 0 002 2h10a2 2 0 002-2v-4a1 1 0 10-2 0v4H5v-4a1 1 0 10-2 0v4zm7-14a1 1 0 00-1 1v8.586l-2.293-2.293a1 1 0 10-1.414 1.414l4 4a1 1 0 001.414 0l4-4a1 1 0 10-1.414-1.414L11 11.586V3a1 1 0 00-1-1z" />
