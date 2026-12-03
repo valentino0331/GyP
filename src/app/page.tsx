@@ -3,7 +3,7 @@ import Footer from '@/components/landing/Footer';
 import Newsletter from '@/components/landing/Newsletter';
 import Image from 'next/image';
 import Link from 'next/link';
-import React from 'react';
+import DownloadableFiles, { getPublicDownloadableFiles } from '@/components/landing/DownloadableFiles';
 import { db } from '@/lib/db';
 
 // Forzar renderizado dinámico para obtener datos frescos siempre
@@ -92,57 +92,6 @@ function QuickStats({ content }: { content: any }) {
               <p className="text-teal-100">{stat.label}</p>
             </div>
           ))}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// Sección de descargas
-function DownloadSection({ files }: { files: any[] }) {
-  const getFileIcon = (fileType: string) => {
-    if (fileType.startsWith('image/')) return '🖼️';
-    if (fileType.includes('pdf')) return '📄';
-    if (fileType.includes('sheet') || fileType.includes('excel')) return '📊';
-    if (fileType.includes('document') || fileType.includes('word')) return '📝';
-    return '📁';
-  };
-
-  return (
-    <section className="bg-gradient-to-br from-gray-50 to-gray-100 py-16 px-4">
-      <div className="container mx-auto max-w-3xl">
-        <div className="text-center mb-10">
-          <h2 className="text-3xl md:text-4xl font-bold text-gray-900">Archivos Descargables</h2>
-          <p className="text-gray-600 mt-2">Documentos y reportes de interés.</p>
-        </div>
-        <div className="bg-white rounded-xl shadow-md overflow-hidden">
-          <ul className="divide-y divide-gray-200">
-            {files.length === 0 ? (
-              <li className="text-gray-500 py-8 text-center">No hay archivos disponibles en este momento.</li>
-            ) : (
-              files.map(file => (
-                <li key={file.id} className="flex items-center justify-between p-4 hover:bg-gray-50 transition-colors">
-                  <div className="flex items-center gap-4 overflow-hidden">
-                    <div className="text-2xl">{getFileIcon(file.file_type)}</div>
-                    <div>
-                      <p className="font-medium text-gray-800 truncate">{file.display_name}</p>
-                      <p className="text-xs text-gray-500">{file.file_type}</p>
-                    </div>
-                  </div>
-                  <a 
-                    href={file.file_path} 
-                    download 
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex-shrink-0 inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-lg transition"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M3 16a2 2 0 002 2h10a2 2 0 002-2v-4a1 1 0 10-2 0v4H5v-4a1 1 0 10-2 0v4zm7-14a1 1 0 00-1 1v8.586l-2.293-2.293a1 1 0 10-1.414 1.414l4 4a1 1 0 001.414 0l4-4a1 1 0 10-1.414-1.414L11 11.586V3a1 1 0 00-1-1z" /></svg>
-                    <span className="hidden sm:inline">Descargar</span>
-                  </a>
-                </li>
-              ))
-            )}
-          </ul>
         </div>
       </div>
     </section>
@@ -328,25 +277,15 @@ function QuickLinks({ content }: { content: any }) {
   );
 }
 
-async function getDownloadableFiles() {
-  try {
-    const result = await db.query('SELECT id, display_name, file_path, file_type, file_size FROM downloadable_files ORDER BY created_at DESC LIMIT 5');
-    return result.rows;
-  } catch (error) {
-    console.error('Error fetching downloadable files for main page:', error);
-    return []; // Devolver un array vacío en caso de error
-  }
-}
-
 export default async function Page() {
   const content = await getContent();
-  const downloadableFiles = await getDownloadableFiles();
+  const downloadableFiles = await getPublicDownloadableFiles(10);
   return (
     <main className="bg-white text-gray-800">
       <Header />
       <HomeHero content={content} />
       <QuickStats content={content} />
-      <DownloadSection files={downloadableFiles} />
+      <DownloadableFiles files={downloadableFiles} />
       <ServicesPreview content={content} />
       <StudiesPreview content={content} />
       <ParticipatesCTA content={content} />

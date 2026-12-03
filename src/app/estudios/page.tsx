@@ -3,12 +3,14 @@ import Header from '@/components/landing/Header';
 import Footer from '@/components/landing/Footer';
 import Charts from '@/components/landing/Charts';
 import RecentStudies from '@/components/landing/RecentStudies';
+import DownloadableFiles, { getPublicDownloadableFiles } from '@/components/landing/DownloadableFiles';
 import Image from 'next/image';
 
 // Forzar renderizado dinámico para evitar errores de build
 export const dynamic = 'force-dynamic';
 
-export default function EstudiosPage() {
+export default async function EstudiosPage() {
+  const downloadableFiles = await getPublicDownloadableFiles();
   return (
     <main className="bg-white">
       <Header />
@@ -39,6 +41,7 @@ export default function EstudiosPage() {
       </section>
 
       <Charts />
+      <DownloadableFiles files={downloadableFiles} />
       <RecentStudies />
 
       {/* Sección de participación */}
