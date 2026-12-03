@@ -56,8 +56,7 @@ export default function DownloadableFiles({ files }: { files: PublicDownloadable
                     </div>
                   </div>
                   <a
-                    href={file.file_path}
-                    download
+                    href={`/api/download/${file.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-shrink-0 inline-flex items-center gap-2 bg-teal-600 hover:bg-teal-700 text-white font-semibold px-4 py-2 rounded-lg transition"
