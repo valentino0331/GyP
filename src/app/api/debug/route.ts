@@ -2,13 +2,21 @@ import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
+export const dynamic = 'force-dynamic';
+
 export async function GET() {
   try {
     // 1. Verificar variables de entorno
     const envCheck = {
       DATABASE_URL: !!process.env.DATABASE_URL,
+      NETLIFY_DATABASE_URL: !!process.env.NETLIFY_DATABASE_URL,
       NEXTAUTH_SECRET: !!process.env.NEXTAUTH_SECRET,
       NEXTAUTH_URL: process.env.NEXTAUTH_URL || 'NOT SET',
+      CLOUDINARY_CONFIGURED: !!(
+        process.env.CLOUDINARY_CLOUD_NAME &&
+        process.env.CLOUDINARY_API_KEY &&
+        process.env.CLOUDINARY_API_SECRET
+      ),
     };
 
     // 2. Verificar conexión a DB

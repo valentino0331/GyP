@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { v2 as cloudinary } from 'cloudinary';
+import {
+  ALLOWED_UPLOAD_TYPES,
+  buildCloudinaryPublicId,
+  resolveUploadMimeType,
+} from '@/lib/upload';
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
   api_key: process.env.CLOUDINARY_API_KEY,
   api_secret: process.env.CLOUDINARY_API_SECRET,
 });
+
+export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
   try {
@@ -19,16 +26,8 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Validar tipo de archivo
-    const allowedTypes = [
-      'image/jpeg', 'image/png', 'image/gif', 'image/webp',
-      'application/pdf',
-      'application/vnd.ms-excel', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'application/msword', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      'text/csv',
-      'text/plain'
-    ];
-    if (!allowedTypes.includes(file.type)) {
+    const mimeType = resolveUploadMimeType(file.name, file.type);
+    if (!ALLOWED_UPLOAD_TYPES.has(mimeType)) {
       return NextResponse.json(
         { error: 'Tipo de archivo no permitido. Solo se aceptan imágenes, PDF, Excel, Word, CSV y TXT.' },
         { status: 400 }
@@ -44,38 +43,31 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Convertir el archivo a un buffer
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
     // Usar 'image' solo para imágenes; PDFs y documentos van como 'raw'
     // para evitar el bloqueo 401 ("PDF delivery is disabled") de Cloudinary.
-    const isImage = file.type.startsWith('image/');
-    const sanitizedName = file.name
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[^a-zA-Z0-9._-]/g, '_');
-
+    const isImage = mimeType.startsWith('image/');
     const uploadOptions = isImage
       ? { resource_type: 'image' as const }
       : {
           resource_type: 'raw' as const,
-          public_id: `${Date.now()}-${sanitizedName}`,
+          public_id: buildCloudinaryPublicId(file.name),
         };
 
-    // Subir el archivo a Cloudinary
     const uploadResult = await new Promise((resolve, reject) => {
-        const uploadStream = cloudinary.uploader.upload_stream(
-            uploadOptions,
-            (error, result) => {
-                if (error) {
-                    reject(error);
-                } else {
-                    resolve(result);
-                }
-            }
-        );
-        uploadStream.end(buffer);
+      const uploadStream = cloudinary.uploader.upload_stream(
+        uploadOptions,
+        (error, result) => {
+          if (error) {
+            reject(error);
+          } else {
+            resolve(result);
+          }
+        }
+      );
+      uploadStream.end(buffer);
     });
 
     // @ts-ignore
@@ -85,7 +77,6 @@ export async function POST(request: NextRequest) {
       { url: secure_url, fileName: original_filename || public_id || file.name },
       { status: 201 }
     );
-
   } catch (error) {
     console.error('Error uploading file to Cloudinary:', error);
     return NextResponse.json(

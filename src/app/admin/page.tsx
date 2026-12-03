@@ -3084,15 +3084,30 @@ function ArchivosDescargablesContent() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [displayName, setDisplayName] = useState('');
   const [uploadError, setUploadError] = useState('');
+  const [uploadSuccess, setUploadSuccess] = useState('');
+  const [uploadMode, setUploadMode] = useState<'file' | 'url'>('file');
+  const [externalUrl, setExternalUrl] = useState('');
+  const [fileInputKey, setFileInputKey] = useState(0);
 
   useEffect(() => {
     fetchFiles();
   }, []);
 
+  const readErrorMessage = async (res: Response, fallback: string) => {
+    try {
+      const text = await res.text();
+      if (!text) return fallback;
+      const parsed = JSON.parse(text);
+      return parsed.error?.message || parsed.error || fallback;
+    } catch {
+      return `${fallback} (HTTP ${res.status})`;
+    }
+  };
+
   const fetchFiles = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/downloadable-files');
+      const res = await fetch('/api/downloadable-files', { cache: 'no-store' });
       if (!res.ok) throw new Error('Error al cargar los archivos');
       const data = await res.json();
       setFiles(data);
@@ -3107,64 +3122,123 @@ function ArchivosDescargablesContent() {
     const file = e.target.files?.[0];
     if (file) {
       setSelectedFile(file);
+      setUploadError('');
+      setUploadSuccess('');
       // Sugerir un nombre para mostrar basado en el nombre del archivo
-      const nameWithoutExtension = file.name.split('.').slice(0, -1).join('.');
+      const nameWithoutExtension = file.name.split('.').slice(0, -1).join('.') || file.name;
       setDisplayName(nameWithoutExtension.replace(/_/g, ' ').replace(/-/g, ' '));
     }
   };
 
   const handleUpload = async () => {
-    if (!selectedFile || !displayName.trim()) {
-      setUploadError('Por favor, selecciona un archivo y asígnale un nombre para mostrar.');
+    if (!displayName.trim()) {
+      setUploadError('Por favor, escribe un nombre para mostrar.');
+      return;
+    }
+
+    if (uploadMode === 'file' && !selectedFile) {
+      setUploadError('Por favor, selecciona un archivo.');
+      return;
+    }
+
+    if (uploadMode === 'url' && !externalUrl.trim()) {
+      setUploadError('Por favor, ingresa la URL del PDF o documento.');
       return;
     }
 
     setUploading(true);
     setUploadError('');
+    setUploadSuccess('');
 
     try {
-      // 1. Subir el archivo
-      const uploadFormData = new FormData();
-      uploadFormData.append('file', selectedFile);
-      
-      const uploadRes = await fetch('/api/upload', {
-        method: 'POST',
-        body: uploadFormData,
-      });
+      let finalUrl = '';
+      let finalFileName = '';
+      let finalOriginalName = '';
+      let finalFileType = 'application/pdf';
+      let finalFileSize = 0;
 
-      if (!uploadRes.ok) {
-        const errorData = await uploadRes.json();
-        throw new Error(errorData.error || 'Error en la subida del archivo');
+      if (uploadMode === 'url') {
+        const parsedUrl = new URL(externalUrl.trim());
+        finalUrl = parsedUrl.toString();
+        finalFileName = parsedUrl.pathname.split('/').pop() || 'documento.pdf';
+        finalOriginalName = finalFileName;
+        finalFileType = 'application/pdf';
+        finalFileSize = 0;
+      } else if (selectedFile) {
+        // 1. Obtener firma segura para subir directo a Cloudinary (evita límite de 6MB de Netlify)
+        const sigRes = await fetch('/api/upload/signature', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileName: selectedFile.name,
+            fileType: selectedFile.type,
+            fileSize: selectedFile.size,
+          }),
+        });
+
+        if (!sigRes.ok) {
+          throw new Error(await readErrorMessage(sigRes, 'No se pudo iniciar la subida'));
+        }
+
+        const sig = await sigRes.json();
+
+        // 2. Subir archivo directo desde el navegador a Cloudinary
+        const cloudFormData = new FormData();
+        cloudFormData.append('file', selectedFile);
+        cloudFormData.append('api_key', sig.apiKey);
+        cloudFormData.append('timestamp', String(sig.timestamp));
+        cloudFormData.append('signature', sig.signature);
+        if (sig.publicId) {
+          cloudFormData.append('public_id', sig.publicId);
+        }
+
+        const cloudRes = await fetch(
+          `https://api.cloudinary.com/v1_1/${sig.cloudName}/${sig.resourceType}/upload`,
+          {
+            method: 'POST',
+            body: cloudFormData,
+          }
+        );
+
+        if (!cloudRes.ok) {
+          throw new Error(await readErrorMessage(cloudRes, 'Error al subir el archivo a Cloudinary'));
+        }
+
+        const cloudData = await cloudRes.json();
+        finalUrl = cloudData.secure_url;
+        finalFileName = cloudData.original_filename || cloudData.public_id || selectedFile.name;
+        finalOriginalName = selectedFile.name;
+        finalFileType = sig.mimeType || selectedFile.type || 'application/pdf';
+        finalFileSize = selectedFile.size;
       }
-      
-      const uploadData = await uploadRes.json();
 
-      // 2. Guardar el registro en la base de datos
+      // 3. Guardar el registro en Neon
       const recordRes = await fetch('/api/downloadable-files', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           displayName: displayName.trim(),
-          fileName: uploadData.fileName,
-          originalName: selectedFile.name,
-          filePath: uploadData.url,
-          fileType: selectedFile.type,
-          fileSize: selectedFile.size,
+          fileName: finalFileName,
+          originalName: finalOriginalName,
+          filePath: finalUrl,
+          fileType: finalFileType,
+          fileSize: finalFileSize,
         }),
       });
 
       if (!recordRes.ok) {
-        const errorData = await recordRes.json();
-        throw new Error(errorData.error || 'Error al guardar el registro del archivo');
+        throw new Error(await readErrorMessage(recordRes, 'Error al guardar el registro del archivo'));
       }
-      
+
       // Limpiar formulario y recargar lista
       setSelectedFile(null);
       setDisplayName('');
+      setExternalUrl('');
+      setFileInputKey((k) => k + 1);
+      setUploadSuccess('Archivo subido y publicado correctamente. Ya es visible en la web.');
       await fetchFiles();
-
     } catch (err: any) {
-      setUploadError(err.message);
+      setUploadError(err.message || 'Ocurrió un error al subir el archivo.');
     } finally {
       setUploading(false);
     }
@@ -3212,7 +3286,29 @@ function ArchivosDescargablesContent() {
 
       {/* Formulario de subida */}
       <div className="bg-white rounded-lg shadow-sm p-6">
-        <h3 className="text-md font-bold text-gray-900 mb-4">Subir Nuevo Archivo</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h3 className="text-md font-bold text-gray-900">Subir Nuevo Archivo</h3>
+          <div className="inline-flex rounded-lg border border-gray-200 p-0.5 bg-gray-50 text-xs">
+            <button
+              type="button"
+              onClick={() => { setUploadMode('file'); setUploadError(''); }}
+              className={`px-3 py-1.5 rounded-md font-medium transition ${
+                uploadMode === 'file' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Subir archivo
+            </button>
+            <button
+              type="button"
+              onClick={() => { setUploadMode('url'); setUploadError(''); }}
+              className={`px-3 py-1.5 rounded-md font-medium transition ${
+                uploadMode === 'url' ? 'bg-teal-600 text-white' : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Pegar enlace (URL)
+            </button>
+          </div>
+        </div>
         <div className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Nombre para mostrar *</label>
@@ -3220,28 +3316,45 @@ function ArchivosDescargablesContent() {
               type="text"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Ej: Reporte de mercado Q1 2025"
+              placeholder="Ej: Estudio Electoral de Intención de Voto Región Piura"
               className="w-full border border-gray-300 rounded px-3 py-2 text-gray-900"
             />
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Archivo *</label>
-            <input
-              type="file"
-              onChange={handleFileChange}
-              className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100"
-            />
-            {selectedFile && <p className="text-xs text-gray-500 mt-1">{selectedFile.name} ({formatFileSize(selectedFile.size)})</p>}
-          </div>
+          {uploadMode === 'file' ? (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Archivo (máx. 10 MB) *</label>
+              <input
+                key={fileInputKey}
+                type="file"
+                accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.txt,image/*"
+                onChange={handleFileChange}
+                className="w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-teal-50 file:text-teal-700 hover:file:bg-teal-100"
+              />
+              {selectedFile && <p className="text-xs text-gray-500 mt-1">{selectedFile.name} ({formatFileSize(selectedFile.size)})</p>}
+            </div>
+          ) : (
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Enlace directo al archivo (URL) *</label>
+              <input
+                type="url"
+                value={externalUrl}
+                onChange={(e) => setExternalUrl(e.target.value)}
+                placeholder="https://drive.google.com/... o https://..."
+                className="w-full border border-gray-300 rounded px-3 py-2 text-gray-900"
+              />
+              <p className="text-xs text-gray-500 mt-1">Útil si tu PDF pesa más de 10 MB.</p>
+            </div>
+          )}
           {uploadError && <p className="text-sm text-red-600 bg-red-50 p-3 rounded">{uploadError}</p>}
+          {uploadSuccess && <p className="text-sm text-teal-700 bg-teal-50 p-3 rounded">{uploadSuccess}</p>}
           <div className="text-right">
             <button
               onClick={handleUpload}
               disabled={uploading}
-              className="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded disabled:opacity-50 flex items-center gap-2"
+              className="bg-teal-600 hover:bg-teal-700 text-white font-bold py-2 px-6 rounded disabled:opacity-50 inline-flex items-center gap-2"
             >
               {uploading ? <FaSpinner className="animate-spin w-4 h-4" /> : <FaUpload className="w-4 h-4" />}
-              Subir Archivo
+              {uploadMode === 'file' ? 'Subir Archivo' : 'Guardar Enlace'}
             </button>
           </div>
         </div>

@@ -5,6 +5,8 @@ import path from 'path';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
+export const dynamic = 'force-dynamic';
+
 export async function POST(request: NextRequest) {
   const session = await getServerSession(authOptions);
   // @ts-ignore
@@ -12,23 +14,41 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   // @ts-ignore
-  const userId = session.user.id;
+  const userId = session.user.id || null;
 
   try {
     const { displayName, fileName, originalName, filePath, fileType, fileSize } = await request.json();
 
-    if (!displayName || !fileName || !originalName || !filePath || !fileType || !fileSize) {
+    if (!displayName || !fileName || !originalName || !filePath) {
       return NextResponse.json({ error: 'Faltan datos del archivo' }, { status: 400 });
     }
 
-    const result = await db.query(
-      `INSERT INTO downloadable_files (display_name, file_name, original_name, file_path, file_type, file_size, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING id, display_name, file_path, file_type, file_size, created_at`,
-      [displayName, fileName, originalName, filePath, fileType, fileSize, userId]
-    );
+    const safeDisplayName = String(displayName).trim().slice(0, 255);
+    const safeFileName = String(fileName).trim().slice(0, 255);
+    const safeOriginalName = String(originalName).trim().slice(0, 255);
+    const safeFilePath = String(filePath).trim();
+    const safeFileType = String(fileType || 'application/pdf').trim().slice(0, 100);
+    const safeFileSize = Number.isFinite(Number(fileSize)) ? Number(fileSize) : 0;
 
-    return NextResponse.json(result.rows[0], { status: 201 });
+    const insertRecord = () =>
+      db.query(
+        `INSERT INTO downloadable_files (display_name, file_name, original_name, file_path, file_type, file_size, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING id, display_name, file_path, file_type, file_size, created_at`,
+        [safeDisplayName, safeFileName, safeOriginalName, safeFilePath, safeFileType, safeFileSize, userId]
+      );
+
+    try {
+      const result = await insertRecord();
+      return NextResponse.json(result.rows[0], { status: 201 });
+    } catch (insertError: any) {
+      if (insertError?.code === '22001') {
+        await db.query('ALTER TABLE downloadable_files ALTER COLUMN file_path TYPE TEXT');
+        const retryResult = await insertRecord();
+        return NextResponse.json(retryResult.rows[0], { status: 201 });
+      }
+      throw insertError;
+    }
   } catch (error) {
     console.error('Error creating downloadable file record:', error);
     return NextResponse.json({ error: 'Error al crear el registro del archivo' }, { status: 500 });
@@ -67,17 +87,18 @@ export async function DELETE(request: NextRequest) {
     }
     const { file_path } = fileResult.rows[0];
 
-    // 2. Eliminar el archivo del sistema de archivos
-    const fullPath = path.join(process.cwd(), 'public', file_path);
-    try {
-      await stat(fullPath); // Verificar si el archivo existe
-      await unlink(fullPath);
-    } catch (fsError: any) {
-      // Si el archivo no existe, no es un error fatal, podemos continuar para borrar el registro de la BD
-      if (fsError.code !== 'ENOENT') {
-        throw fsError; // Lanzar otros errores del sistema de archivos
+    // 2. Eliminar el archivo del sistema de archivos solo si es ruta local
+    if (file_path && !file_path.startsWith('http://') && !file_path.startsWith('https://')) {
+      const fullPath = path.join(process.cwd(), 'public', file_path);
+      try {
+        await stat(fullPath);
+        await unlink(fullPath);
+      } catch (fsError: any) {
+        if (fsError.code !== 'ENOENT') {
+          throw fsError;
+        }
+        console.warn(`File not found at path: ${fullPath}, proceeding to delete DB record.`);
       }
-      console.warn(`File not found at path: ${fullPath}, proceeding to delete DB record.`);
     }
 
     // 3. Eliminar el registro de la base de datos
