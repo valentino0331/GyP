@@ -48,10 +48,25 @@ export async function POST(request: NextRequest) {
     const bytes = await file.arrayBuffer();
     const buffer = Buffer.from(bytes);
 
+    // Usar 'image' solo para imágenes; PDFs y documentos van como 'raw'
+    // para evitar el bloqueo 401 ("PDF delivery is disabled") de Cloudinary.
+    const isImage = file.type.startsWith('image/');
+    const sanitizedName = file.name
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/[^a-zA-Z0-9._-]/g, '_');
+
+    const uploadOptions = isImage
+      ? { resource_type: 'image' as const }
+      : {
+          resource_type: 'raw' as const,
+          public_id: `${Date.now()}-${sanitizedName}`,
+        };
+
     // Subir el archivo a Cloudinary
     const uploadResult = await new Promise((resolve, reject) => {
         const uploadStream = cloudinary.uploader.upload_stream(
-            { resource_type: 'auto' }, // Permite a Cloudinary detectar el tipo de archivo
+            uploadOptions,
             (error, result) => {
                 if (error) {
                     reject(error);
@@ -64,9 +79,12 @@ export async function POST(request: NextRequest) {
     });
 
     // @ts-ignore
-    const { secure_url, original_filename } = uploadResult;
+    const { secure_url, original_filename, public_id } = uploadResult;
 
-    return NextResponse.json({ url: secure_url, fileName: original_filename }, { status: 201 });
+    return NextResponse.json(
+      { url: secure_url, fileName: original_filename || public_id || file.name },
+      { status: 201 }
+    );
 
   } catch (error) {
     console.error('Error uploading file to Cloudinary:', error);
