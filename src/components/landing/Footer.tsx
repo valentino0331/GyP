@@ -29,7 +29,7 @@ export default function Footer() {
           <div className="lg:col-span-1">
             <div className="flex items-center space-x-3 mb-4">
               <div className="relative w-10 h-10 bg-white rounded p-1">
-                <Image src="/logo.png" alt="GyP Logo" fill className="object-contain" />
+                <Image src="/LogoNuevo.jpeg" alt="GyP Logo" fill className="object-contain" />
               </div>
               <div>
                 <span className="text-lg font-bold">GyP</span>

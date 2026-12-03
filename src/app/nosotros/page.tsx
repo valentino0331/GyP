@@ -69,7 +69,7 @@ export default async function NosotrosPage() {
       <section className="relative h-[40vh] flex items-center">
         <div className="absolute inset-0">
           <Image
-            src={pageData.heroImage || "/team-meeting.jpg"}
+            src="/team-meeting.jpg"
             alt="Nuestro Equipo"
             fill
             className="object-cover"
@@ -132,10 +132,10 @@ export default async function NosotrosPage() {
             <div className="relative">
               <div className="relative h-[400px] lg:h-[500px] w-full">
                 <Image
-                  src={aboutData.image || "/hero-bg-2.jpg"}
-                  alt="GyP Consultoría - Equipo de Investigación"
+                  src="/LogoNuevo.jpeg"
+                  alt="GyP Consultoría"
                   fill
-                  className="object-cover"
+                  className="object-contain"
                 />
               </div>
               <div className="absolute -bottom-6 -left-6 bg-teal-600 text-white p-6 hidden lg:block">

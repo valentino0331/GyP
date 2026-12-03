@@ -39,10 +39,17 @@ export default function LoginPage() {
       });
 
       if (result?.error) {
-        setError('Credenciales inválidas. Verifica tu email y contraseña.');
+        setError(
+          result.error === 'AUTH_SERVICE_UNAVAILABLE'
+            ? 'No se pudo verificar el acceso por un problema del servidor. Intenta más tarde o contacta al administrador.'
+            : 'Credenciales inválidas. Verifica tu email y contraseña.'
+        );
       } else if (result?.ok) {
         router.replace('/admin');
+      } else {
+        setError('No se pudo iniciar sesión. Intenta nuevamente.');
       }
+
     } catch {
       setError('Error de conexión. Intenta más tarde.');
     } finally {
@@ -71,7 +78,7 @@ export default function LoginPage() {
         />
         <div className="absolute inset-0 flex flex-col justify-center p-12">
           <div className="relative w-16 h-16 mb-6">
-            <Image src="/logo.png" alt="GyP Logo" fill className="object-contain" />
+            <Image src="/LogoNuevo.jpeg" alt="GyP Logo" fill className="object-contain" />
           </div>
           <h1 className="text-4xl font-bold text-white mb-4">
             Panel Administrativo
@@ -89,13 +96,13 @@ export default function LoginPage() {
           {/* Logo móvil */}
           <div className="lg:hidden flex items-center justify-center mb-8">
             <div className="relative w-12 h-12 mr-3">
-              <Image src="/logo.png" alt="GyP Logo" fill className="object-contain" />
+              <Image src="/LogoNuevo.jpeg" alt="GyP Logo" fill className="object-contain" />
             </div>
             <span className="text-2xl font-bold text-gray-900">GyP Consultoría</span>
           </div>
 
           {/* Volver al inicio */}
-          <Link 
+          <Link
             href="/"
             className="inline-flex items-center gap-2 text-gray-600 hover:text-teal-600 mb-6 transition-colors"
           >
@@ -181,7 +188,7 @@ export default function LoginPage() {
             <p className="text-gray-600 text-sm">
               ¿Buscas participar en encuestas?
             </p>
-            <Link 
+            <Link
               href="/encuestas"
               className="text-teal-600 hover:text-teal-700 font-medium"
             >

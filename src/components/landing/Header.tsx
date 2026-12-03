@@ -23,7 +23,7 @@ export default function Header() {
           {/* Logo */}
           <Link href="/" className="flex items-center space-x-3">
             <div className="relative w-10 h-10">
-              <Image src="/logo.png" alt="GyP Logo" fill className="object-contain" />
+              <Image src="/LogoNuevo.jpeg" alt="GyP Logo" fill className="object-contain" />
             </div>
             <div className="hidden sm:block">
               <span className="text-lg font-bold text-gray-900">GyP</span>

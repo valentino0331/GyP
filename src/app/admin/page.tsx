@@ -196,7 +196,7 @@ export default function AdminPage() {
         <div className="p-4 border-b border-gray-800">
           <div className="flex items-center space-x-3">
             <div className="relative w-10 h-10 bg-white rounded p-1 flex-shrink-0">
-              <Image src="/logo.png" alt="GyP Logo" fill className="object-contain" />
+              <Image src="/LogoNuevo.jpeg" alt="GyP Logo" fill className="object-contain" />
             </div>
             <div className={`${sidebarOpen ? 'block' : 'hidden lg:hidden'}`}>
               <span className="font-bold">GyP Admin</span>

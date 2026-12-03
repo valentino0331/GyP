@@ -130,7 +130,7 @@ INSERT INTO site_content (section_key, section_name, content) VALUES
     "name": "GyP Consultoría",
     "shortName": "GyP",
     "tagline": "Consultoría",
-    "logo": "/logo.png",
+    "logo": "/LogoNuevo.jpeg",
     "description": "Investigación de mercados y estudios de opinión. Información confiable para mejores decisiones.",
     "address": "Lima, Perú",
     "phone": "+51 956 478 233",

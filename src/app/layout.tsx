@@ -10,9 +10,9 @@ export const metadata: Metadata = {
   title: 'GyP Consultoría',
   description: 'GyP Consultoría, Construcción de Obras y Servicios Generales SAC',
   icons: {
-    icon: '/logo.png',
-    shortcut: '/logo.png',
-    apple: '/logo.png',
+    icon: '/LogoNuevo.jpeg',
+    shortcut: '/LogoNuevo.jpeg',
+    apple: '/LogoNuevo.jpeg',
   },
 };
 

@@ -33,10 +33,10 @@ function HomeHero({ content }: { content: any }) {
     <section className="relative min-h-[80vh] flex items-center overflow-hidden">
       <div className="absolute inset-0">
         <Image
-          src={heroData.image || "/team-meeting.jpg"}
+          src="/portadaNueva.jpeg"
           alt="GyP Consultoría"
           fill
-          className="object-cover"
+          className="object-cover brightness-105"
           priority
         />
         <div className="absolute inset-0 bg-gradient-to-r from-black/85 via-black/60 to-black/30"></div>
@@ -233,12 +233,13 @@ function ParticipatesCTA({ content }: { content: any }) {
               {ctaData.buttonText || 'PARTICIPAR AHORA'}
             </Link>
           </div>
-          <div className="relative h-64">
+          <div className="w-full">
             <Image
-              src={ctaData.image || "/survey-people.jpg"}
+              src="/participarNuevo.jpeg"
               alt="Participa en encuestas"
-              fill
-              className="object-cover"
+              width={1600}
+              height={900}
+              className="mx-auto aspect-[3/2] h-auto w-[92%] rounded-[12px] border border-[rgba(16,150,135,0.4)] object-cover object-[right_center] shadow-[0_12px_32px_rgba(0,0,0,0.35)]"
             />
           </div>
         </div>
